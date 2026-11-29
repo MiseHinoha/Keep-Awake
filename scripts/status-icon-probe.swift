@@ -87,7 +87,7 @@ func measure(_ image: NSImage?, on: Bool, tag: String, drawASCII: Bool) -> Measu
     button.image = image
     button.title = ""
     button.imagePosition = .imageOnly
-    button.contentTintColor = on ? .systemOrange : nil
+    // 不再用 contentTintColor 染色（会让项目在非焦点屏整片消失），颜色是烘进图里的。
     button.toolTip = "status-icon-probe"
     RunLoop.current.run(until: Date().addingTimeInterval(0.35))
 
@@ -149,7 +149,9 @@ final class Probe: NSObject, NSApplicationDelegate {
         print("=== 方案二：StatusIcon.make 画的固定画布 ===")
         var deviations: [CGFloat] = []
         for item in cases {
-            let image = StatusIcon.make(symbol: item.symbol, description: "合盖保活：" + (item.on ? "已开启" : "已关闭"))
+            let image = StatusIcon.make(symbol: item.symbol,
+                                        description: "合盖保活：" + (item.on ? "已开启" : "已关闭"),
+                                        color: item.on ? .systemOrange : nil)
             deviations.append(report("画布", item.symbol, item.on, image, drawASCII: true).deviation)
         }
 
@@ -164,6 +166,42 @@ final class Probe: NSObject, NSApplicationDelegate {
                   + String(format: "%+.1f", (StatusIcon.verticalNudge + suggestion).rounded())
                   + " 后重跑（正 = 往上）")
         }
+
+        // 第三项检查：交给顶栏的图必须带真像素。
+        // 为什么单列一项：接第二块屏后图标会在「非焦点屏」上整片消失（菜单还点得开），
+        // 根因就是图在合成器那边是空壳 —— drawingHandler 那版取 cgImage 之后仍是
+        // NSCustomImageRep、Pixels=0x0。这一项把「有没有像素」变成可复核的数字，
+        // 而不是等哪块屏上看不见才知道。
+        print("")
+        print("=== 像素自检：交给顶栏的图里有没有真像素 ===")
+        var pixelFailures: [String] = []
+        for item in cases {
+            let label = item.on ? "开" : "关"
+            guard let image = StatusIcon.make(symbol: item.symbol, description: "合盖保活：" + (item.on ? "已开启" : "已关闭")) else {
+                pixelFailures.append(label + "：建不出图")
+                continue
+            }
+            var parts: [String] = []
+            for rep in image.representations {
+                let cls = String(describing: type(of: rep))
+                if rep.pixelsWide > 0 && rep.pixelsHigh > 0 {
+                    parts.append(cls + " " + String(rep.pixelsWide) + "x" + String(rep.pixelsHigh) + " 像素")
+                } else {
+                    parts.append(cls + " 无像素（Pixels=0x0）")
+                    if !cls.contains("NSBitmapImageRep") { pixelFailures.append(label + "：" + cls + " 无像素") }
+                }
+            }
+            let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            let cgText = cg.map { String($0.width) + "x" + String($0.height) + " 像素" } ?? "取不到 cgImage"
+            if cg == nil { pixelFailures.append(label + "：取不到 cgImage") }
+            print("  " + label + "（" + item.symbol + "）：" + parts.joined(separator: "，") + "；cgImage = " + cgText)
+        }
+        if pixelFailures.isEmpty {
+            print("✓ 两种状态交给顶栏的都是带像素的位图（合成器在任意一块屏上都能直接画）")
+        } else {
+            print("✗ 有图没有像素，非焦点屏会画不出来：" + pixelFailures.joined(separator: "；"))
+        }
+
         print("PNG 存在 " + outDir)
         NSApp.terminate(nil)
     }

@@ -167,6 +167,17 @@ gh release view v<版本> --json assets    # digest 逐个比对 shasum -a 256
 同一份 `StatusIcon.swift`，量的就是线上那份画法。注意 `NSStatusBar.system.thickness` 实测报的是
 22（经典菜单栏高度），而带刘海的机型项目窗口实际 34 点高 —— 对齐要看项目窗口，别用 thickness。
 
+### 接第二块屏后，非焦点屏上不显示（0.1.1 已修）
+
+macOS 27 上，给顶栏按钮设 `button.contentTintColor` 之后，这个项目在**非焦点屏**那条顶栏上
+会整片画不出来 —— 菜单还点得开、位置也在，只是没有像素；同一时刻别的第三方图标都正常。
+所以「开」和「关」两个状态的颜色都**画进图标本身**（`NSImage.SymbolConfiguration(paletteColors:)`，
+非 template），不设 `contentTintColor`；需要跟随菜单栏明暗的那一态仍用 template 图。
+
+`scripts/status-icon-matrix.sh` 是定位这类问题的对照实验：一个 App 里同时挂多个项目、
+每个只差**一个**属性（染色 / 尺寸 / 是否挂菜单 / 是否设 `autosaveName` 等），切一次焦点就能
+看出是哪一项导致的。
+
 ### 换桌面时图标为什么会闪回旧状态
 
 系统在**换桌面（Space）/ 屏幕参数变化 / 从睡眠醒来**时会把整条菜单栏重新合成一遍，可能先端出

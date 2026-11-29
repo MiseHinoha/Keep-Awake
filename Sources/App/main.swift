@@ -102,7 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // 系统切换桌面后重合成菜单栏时，抓到的可能正是这一下「尺寸不同的中间帧」，
     // 看起来就是图标先放大又缩回。复用实例之后重画不会改变版面。
     // 画法本身在 StatusIcon.swift（两态共用一张固定画布，位置才对得上）。
-    private lazy var iconOn: NSImage? = StatusIcon.make(symbol: "cup.and.saucer.fill", description: "合盖保活：已开启")
+    private lazy var iconOn: NSImage? = StatusIcon.make(
+        symbol: "cup.and.saucer.fill", description: "合盖保活：已开启", color: .systemOrange)
     private lazy var iconOff: NSImage? = StatusIcon.make(symbol: "moon.zzz", description: "合盖保活：已关闭")
     private var renderedOn: Bool?
     private var battery = BatteryFacts(percent: nil, onAC: true)
@@ -289,7 +290,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // 仍然显式清空标题 —— 否则按钮会留住旧标题，状态就看不准了。
             button.title = ""
             button.imagePosition = .imageOnly
-            button.contentTintColor = desiredOn ? .systemOrange : nil
+            // 这里**不要**设 button.contentTintColor：「开」的那个橙色已经烘进图标本身了。
+            // 设了染色之后，这个项目在非焦点屏的顶栏上会整片画不出来（macOS 27 实测，
+            // 见 StatusIcon.make 的注释）。
             renderedOn = desiredOn
         }
         button.toolTip = desiredOn ? "合盖保活：已开启" : "合盖保活：已关闭"
